@@ -10,10 +10,10 @@ kubectl config use-context kind-backstage
 Copy `secrets.sh.example` to `secrets.sh` and fill in `GITHUB_USER` and `GITHUB_TOKEN`, then run:
 
 ```
-./manage-infra-base.sh deploy     # kind cluster, then Terraform infra, then ArgoCD and python-app
-./manage-infra-base.sh plan       # plan the Terraform phases (cluster is still created if missing)
-./manage-infra-base.sh stop       # stop the kind nodes, keep all resources
-./manage-infra-base.sh undeploy   # destroy Terraform resources and delete the kind cluster
+./manage-infra-devops.sh deploy     # kind cluster, then Terraform infra, then ArgoCD and python-app
+./manage-infra-devops.sh plan       # plan the Terraform phases (cluster is still created if missing)
+./manage-infra-devops.sh stop       # stop the kind nodes, keep all resources
+./manage-infra-devops.sh undeploy   # destroy Terraform resources and delete the kind cluster
 ```
 
 Phases (run in this order):
