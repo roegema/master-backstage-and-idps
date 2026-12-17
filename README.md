@@ -23,3 +23,17 @@ Phases (run in this order):
 3. `02.argocd-terraform/`: ArgoCD (ingress on `argocd.test.com`), the python-app repository secret and the python-app Application.
 
 Add `argocd.test.com` to `/etc/hosts` (pointing to `127.0.0.1`) to open ArgoCD in the browser.
+
+### Backstage
+
+Run after `manage-infra-devops.sh deploy`, from the repo root:
+
+```
+./manage-infra-backstage.sh deploy     # secrets, PostgreSQL, then Backstage (backstage-app/setup-*.sh)
+./manage-infra-backstage.sh verify     # run backstage-app/verify-platform.sh
+./manage-infra-backstage.sh stop       # stop the kind nodes, keep all resources
+./manage-infra-backstage.sh undeploy   # uninstall Backstage and PostgreSQL, delete the backstage namespace (incl. data)
+./manage-infra-backstage.sh local      # start Backstage locally with Docker Compose (backstage-app/start-local-backstage.sh)
+```
+
+Add `backstage.test.com` to `/etc/hosts` (pointing to `127.0.0.1`) to open Backstage in the browser.
