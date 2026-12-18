@@ -1,6 +1,10 @@
+.ricardoandre97*
+# Are repos on their own
 backstage-app
 python-app
 platform-apps
 secrets.sh
-__ricardoandre97*
 backstage-software-templates
+.terraform/
+*.tfstate
+*.tfstate.backup
