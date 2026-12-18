@@ -65,10 +65,10 @@ if [[ "${ACTION}" == "undeploy" ]]; then
   fi
   if grep -Fxq -- "${CONTEXT}" <<< "${contexts}"; then
     SetHeading "Phase 1/3: destroy ArgoCD apps (terraform)"
-    "${SCRIPT_DIR}/02.argocd-terraform/terraform-kind.sh" destroy
+    "${SCRIPT_DIR}/02.argocd/terraform-kind.sh" destroy
 
     SetHeading "Phase 2/3: destroy infra (terraform)"
-    "${SCRIPT_DIR}/01.terraform-infra/terraform-kind.sh" destroy
+    "${SCRIPT_DIR}/01.base-infra/terraform-kind.sh" destroy
   else
     SetInfo "Context '${CONTEXT}' not found, skipping terraform destroy."
   fi
@@ -100,10 +100,10 @@ SetHeading "Phase 1/3: create/start kind cluster '${CLUSTER_NAME}'"
 "${SCRIPT_DIR}/00.kind/create-cluster.sh"
 
 SetHeading "Phase 2/3: terraform infra (${TF_ACTION})"
-"${SCRIPT_DIR}/01.terraform-infra/terraform-kind.sh" "${TF_ACTION}"
+"${SCRIPT_DIR}/01.base-infra/terraform-kind.sh" "${TF_ACTION}"
 
 SetHeading "Phase 3/3: terraform ArgoCD and apps (${TF_ACTION})"
-"${SCRIPT_DIR}/02.argocd-terraform/terraform-kind.sh" "${TF_ACTION}"
+"${SCRIPT_DIR}/02.argocd/terraform-kind.sh" "${TF_ACTION}"
 
 store_argocd_password() {
   local password=""

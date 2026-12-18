@@ -89,7 +89,13 @@ resource "kubectl_manifest" "self_hosted_runners" {
       template = {
         spec = {
           repository = "${var.github_user}/${var.app_repo_name}"
-          image      = "${var.github_user}/actions-runner-custom:latest"
+          image      = "${var.docker_user}/${var.runner_image}"
+          env = [
+            {
+              name  = "DISABLE_RUNNER_UPDATE"
+              value = "false"
+            }
+          ]
         }
       }
     }

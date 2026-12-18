@@ -38,3 +38,13 @@ variable "app_repo_name" {
   description = "Name of the python-app GitHub repository"
   type        = string
 }
+
+variable "runner_image" {
+  description = "Image name and tag for the self-hosted runners, without the Docker Hub user (set from ACTIONS_RUNNER_IMAGE in config.sh)"
+  type        = string
+}
+
+variable "docker_user" {
+  description = "Docker Hub user or namespace that owns the runner image (DOCKER_USER in config.sh)"
+  type        = string
+}

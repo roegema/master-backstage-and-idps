@@ -43,6 +43,8 @@ export TF_VAR_ns_cert_manager="${NS_CM}"
 export TF_VAR_ns_ars="${NS_ARS}"
 export TF_VAR_cert_manager_version="${CERT_MANAGER_VERSION}"
 export TF_VAR_app_repo_name="${APP_REPO_NAME}"
+export TF_VAR_docker_user="${DOCKER_USER}"
+export TF_VAR_runner_image="${ACTIONS_RUNNER_IMAGE}"
 
 cd "${SCRIPT_DIR}"
 "${TF}" init -input=false

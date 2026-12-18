@@ -19,8 +19,8 @@ Copy `secrets.sh.example` to `secrets.sh` and fill in `GITHUB_USER` and `GITHUB_
 Phases (run in this order):
 
 1. `00.kind/create-cluster.sh`: create or start the kind cluster and stop other kind clusters.
-2. `01.terraform-infra/`: ingress-nginx, cert-manager, actions-runner-controller and the self-hosted runners.
-3. `02.argocd-terraform/`: ArgoCD (ingress on `argocd.test.com`), the python-app repository secret and the python-app Application.
+2. `01.base-infra/`: ingress-nginx, cert-manager, actions-runner-controller and the self-hosted runners. The runner image source is in `image-arc/`.
+3. `02.argocd/`: ArgoCD (ingress on `argocd.test.com`), the python-app repository secret and the python-app Application.
 
 Add `argocd.test.com` to `/etc/hosts` (pointing to `127.0.0.1`) to open ArgoCD in the browser.
 

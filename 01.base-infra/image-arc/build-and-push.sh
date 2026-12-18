@@ -1,0 +1,91 @@
+#!/usr/bin/env bash
+# Build the actions-runner-custom image. Default: load it into the local Docker daemon as :local.
+# Usage: ./build-and-push.sh [--local|--push]
+#   --local  (default) load the image into the local Docker daemon, tagged :local, and run the tests
+#   --push   build linux/amd64 and push :latest and :YYYYMMDD to Docker Hub
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "${SCRIPT_DIR}/../../config.sh"
+source "${SCRIPT_DIR}/../../shared.sh"
+
+IMAGE_NAME="${DOCKER_USER}/${ACTIONS_RUNNER_IMAGE%:*}"
+PLATFORM="linux/arm64"
+BUILDER="${BUILDER:-runner-image-builder}"
+MODE="local"
+
+for arg in "$@"; do
+  case "${arg}" in
+    --local) MODE="local" ;;
+    --push) MODE="push" ;;
+    -h|--help)
+      sed -n '2,5p' "${BASH_SOURCE[0]}"
+      exit 0
+      ;;
+    *)
+      SetError "unknown argument '${arg}'"
+      exit 1
+      ;;
+  esac
+done
+
+if [[ "${MODE}" == "local" ]]; then
+  IMAGE="${IMAGE:-${IMAGE_NAME}:local}"
+else
+  IMAGE="${IMAGE:-${IMAGE_NAME}:latest}"
+fi
+
+# Push also gets a date tag (YYYYMMDD) next to latest; the local build keeps only :local.
+TAG_ARGS=(--tag "${IMAGE}")
+if [[ "${MODE}" == "push" ]]; then
+  DATE_TAG="$(date +%Y%m%d)"
+  TAG_ARGS+=(--tag "${IMAGE%:*}:${DATE_TAG}")
+fi
+
+if ! command -v docker >/dev/null 2>&1; then
+  SetError "docker is not installed or not in PATH."
+  exit 1
+fi
+
+if ! docker buildx version >/dev/null 2>&1; then
+  SetError "docker buildx is not available."
+  exit 1
+fi
+
+if ! docker info >/dev/null 2>&1; then
+  SetError "Docker daemon is not running."
+  exit 1
+fi
+
+if ! docker buildx inspect "${BUILDER}" >/dev/null 2>&1; then
+  SetInfo "Creating buildx builder '${BUILDER}'"
+  docker buildx create --name "${BUILDER}" --driver docker-container >/dev/null
+fi
+
+if [[ "${MODE}" == "push" ]]; then
+  SetInfo "Logging in to Docker Hub (skipped if already logged in)"
+  docker login >/dev/null 2>&1 || docker login
+fi
+
+OUTPUT_FLAG="--push"
+if [[ "${MODE}" == "local" ]]; then
+  OUTPUT_FLAG="--load"
+fi
+
+SetHeading "Building ${IMAGE} for ${PLATFORM} (${MODE})"
+docker buildx build \
+  --builder "${BUILDER}" \
+  --platform "${PLATFORM}" \
+  "${TAG_ARGS[@]}" \
+  "${OUTPUT_FLAG}" \
+  "${SCRIPT_DIR}"
+
+if [[ "${MODE}" == "local" ]]; then
+  SetHeading "Testing ${IMAGE}"
+  SetComment "Show Python version"
+  docker run --rm "${IMAGE}" python3 --version
+  SetComment "Show yq version"
+  docker run --rm "${IMAGE}" yq --version
+fi
+
+SetInfo "Done: ${IMAGE} (${PLATFORM}, ${MODE})"
