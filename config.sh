@@ -15,7 +15,7 @@ CERT_MANAGER_VERSION="v1.19.2"
 APP_REPO_NAME="python-app"
 
 DOCKER_USER="roegema"
-ACTIONS_RUNNER_IMAGE="actions-runner-custom:20261218-arm64"
+ACTIONS_RUNNER_IMAGE="actions-runner-custom:20261218"
 
 NS_BACKSTAGE="backstage"
 NS_ARGOCD="argocd"

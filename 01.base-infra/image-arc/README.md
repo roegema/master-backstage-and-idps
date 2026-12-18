@@ -49,7 +49,7 @@ This is the default mode (same as `--local`). It loads the image into the local 
 
 ```bash
 docker run --rm ${DOCKER_USER}/actions-runner-custom:local python3 --version
-docker run --rm ${DOCKER_USER}/actions-runner-custom:local yq --version
+docker run --rm --entrypoint yq ${DOCKER_USER}/actions-runner-custom:local --version
 ```
 
 Replace `${DOCKER_USER}` with the value from `config.sh` (currently `roegema`).

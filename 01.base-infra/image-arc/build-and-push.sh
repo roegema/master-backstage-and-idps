@@ -83,9 +83,10 @@ docker buildx build \
 if [[ "${MODE}" == "local" ]]; then
   SetHeading "Testing ${IMAGE}"
   SetComment "Show Python version"
-  docker run --rm "${IMAGE}" python3 --version
+  # The base image uses ENTRYPOINT ["/bin/bash", "-c"], which swallows the arguments, so override it.
+  docker run --rm --entrypoint python3 "${IMAGE}" --version
   SetComment "Show yq version"
-  docker run --rm "${IMAGE}" yq --version
+  docker run --rm --entrypoint yq "${IMAGE}" --version
 fi
 
 SetInfo "Done: ${IMAGE} (${PLATFORM}, ${MODE})"
