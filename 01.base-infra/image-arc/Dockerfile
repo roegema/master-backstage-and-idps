@@ -1,4 +1,5 @@
-FROM roegema/actions-runner-custom:20260118
+# FROM roegema/actions-runner-custom:20260118
+FROM ghcr.io/actions/actions-runner:2.331.0
 
 USER root
 

@@ -2,7 +2,7 @@
 # Build the actions-runner-custom image. Default: load it into the local Docker daemon as :local.
 # Usage: ./build-and-push.sh [--local|--push]
 #   --local  (default) load the image into the local Docker daemon, tagged :local, and run the tests
-#   --push   build linux/amd64 and push :latest and :YYYYMMDD to Docker Hub
+#   --push   build linux/amd64 and linux/arm64 and push :latest and :YYYYMMDD to Docker Hub
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -10,7 +10,6 @@ source "${SCRIPT_DIR}/../../config.sh"
 source "${SCRIPT_DIR}/../../shared.sh"
 
 IMAGE_NAME="${DOCKER_USER}/${ACTIONS_RUNNER_IMAGE%:*}"
-PLATFORM="linux/arm64"
 BUILDER="${BUILDER:-runner-image-builder}"
 MODE="local"
 
@@ -28,6 +27,24 @@ for arg in "$@"; do
       ;;
   esac
 done
+
+# Detect the host architecture so --local builds for the machine it runs on.
+ARCH="$(uname -m)"
+case "${ARCH}" in
+  x86_64|amd64)   HOST_PLATFORM="linux/amd64" ;;
+  aarch64|arm64)  HOST_PLATFORM="linux/arm64" ;;
+  *)
+    SetError "unsupported architecture '${ARCH}'"
+    exit 1
+    ;;
+esac
+
+if [[ "${MODE}" == "push" ]]; then
+  # Push always builds both platforms; --local defaults to the host platform.
+  PLATFORM="${PLATFORM:-linux/amd64,linux/arm64}"
+else
+  PLATFORM="${PLATFORM:-${HOST_PLATFORM}}"
+fi
 
 if [[ "${MODE}" == "local" ]]; then
   IMAGE="${IMAGE:-${IMAGE_NAME}:local}"
