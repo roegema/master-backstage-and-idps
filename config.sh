@@ -32,6 +32,7 @@ KEEP_LEGACY_RUNNER="false"
 
 BACKSTAGE_HOST="backstage.test.com"
 ARGOCD_HOST="argocd.test.com"
+PYTHON_APP_HOST="python-app.test.com"
 BACKSTAGE_RELEASE="backstage"
 POSTGRES_RELEASE="backstage-postgresql"
 

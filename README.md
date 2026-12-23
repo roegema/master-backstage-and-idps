@@ -53,3 +53,24 @@ Run after `manage-infra-devops.sh deploy`, from the repo root:
 ```
 
 Add `backstage.test.com` to `/etc/hosts` (pointing to `127.0.0.1`) to open Backstage in the browser.
+
+### Local HTTPS
+
+Install mkcert once, then deploy the devops and Backstage environments:
+
+Push the Python app chart's TLS change to its `main` branch first; Argo CD syncs that remote branch.
+
+```bash
+brew install mkcert
+./manage-infra-devops.sh deploy
+./manage-infra-backstage.sh deploy
+./setup-local-tls.sh
+```
+
+The TLS setup trusts mkcert's local CA on macOS and creates the `local-dev-tls` Secret in the `argocd`, `python`, and `backstage` namespaces. Keep these local URLs in `/etc/hosts`:
+
+```text
+127.0.0.1 python-app.test.com argocd.test.com backstage.test.com
+```
+
+Open the sites over HTTPS. Firefox may need mkcert's root CA imported separately. Re-run `setup-local-tls.sh` after recreating the cluster or when renewing the local certificate.
