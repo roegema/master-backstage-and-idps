@@ -30,6 +30,10 @@ resource "helm_release" "argocd" {
         enabled          = true
         ingressClassName = "nginx"
         hostname         = var.argocd_host
+        extraTls = [{
+          hosts      = [var.argocd_host]
+          secretName = "local-dev-tls"
+        }]
       }
     }
   })]
