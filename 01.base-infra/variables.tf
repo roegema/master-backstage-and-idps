@@ -4,12 +4,12 @@ variable "kube_context" {
 }
 
 variable "github_user" {
-  description = "GitHub user that owns the python-app repository and runner image"
+  description = "GitHub user that owns the python-app repository"
   type        = string
 }
 
 variable "github_token" {
-  description = "GitHub token used by the actions-runner-controller"
+  description = "GitHub token used to register runners"
   type        = string
   sensitive   = true
 }
@@ -25,7 +25,12 @@ variable "ns_cert_manager" {
 }
 
 variable "ns_ars" {
-  description = "Namespace for actions-runner-controller and the self-hosted runners"
+  description = "Namespace for the ARC controllers and legacy runners"
+  type        = string
+}
+
+variable "ns_arc_runners" {
+  description = "Namespace for runner scale sets"
   type        = string
 }
 
@@ -34,13 +39,28 @@ variable "cert_manager_version" {
   type        = string
 }
 
+variable "arc_version" {
+  description = "Version of both ARC scale set Helm charts"
+  type        = string
+}
+
+variable "keep_legacy_runner" {
+  description = "Keep the legacy controller and runner during migration"
+  type        = bool
+}
+
 variable "app_repo_name" {
   description = "Name of the python-app GitHub repository"
   type        = string
 }
 
 variable "runner_image" {
-  description = "Image name and tag for the self-hosted runners, without the Docker Hub user (set from ACTIONS_RUNNER_IMAGE in config.sh)"
+  description = "Image name and tag for ARC scale set runners, without the Docker Hub user (set from ACTIONS_RUNNER_IMAGE in config.sh)"
+  type        = string
+}
+
+variable "legacy_runner_image" {
+  description = "Image name and tag for the legacy runner kept during migration"
   type        = string
 }
 
