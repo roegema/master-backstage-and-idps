@@ -20,13 +20,13 @@ if ! kubectl config get-contexts -o name | grep -Fxq -- "${CONTEXT}"; then
   exit 1
 fi
 
-mkcert -install
+TRUST_STORES=system mkcert -install
 
 umask 077
 TEMP_DIR="$(mktemp -d)"
 trap 'rm -rf "${TEMP_DIR}"' EXIT
 
-mkcert \
+TRUST_STORES=system mkcert \
   -cert-file "${TEMP_DIR}/tls.crt" \
   -key-file "${TEMP_DIR}/tls.key" \
   "${HOSTS[@]}"
