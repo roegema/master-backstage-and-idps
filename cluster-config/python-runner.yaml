@@ -1,0 +1,84 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: backstage-python-runner
+  namespace: "@@NS_ARGOCD@@"
+  labels:
+    app.kubernetes.io/managed-by: "@@BACKSTAGE_PROJECT_OWNER@@"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: ghcr.io/actions/actions-runner-controller-charts
+    chart: gha-runner-scale-set
+    targetRevision: "@@PYAPP_RUNNER_CHART_VERSION@@"
+    helm:
+      values: |
+        githubConfigUrl: "https://github.com/@@GITHUB_USER@@/@@PYAPP_REPO_NAME@@"
+        githubConfigSecret: "@@PYAPP_RUNNER_SECRET@@"
+        runnerScaleSetName: "@@PYAPP_RUNNER_NAME@@"
+        minRunners: 1
+        maxRunners: 1
+        controllerServiceAccount:
+          namespace: arc-systems
+          name: arc-controller-gha-rs-controller
+        template:
+          spec:
+            initContainers:
+              - name: init-dind-externals
+                image: "@@PYAPP_RUNNER_IMAGE_FULL@@"
+                command: ["cp"]
+                args: ["-r", "/home/runner/externals/.", "/home/runner/tmpDir/"]
+                volumeMounts:
+                  - name: dind-externals
+                    mountPath: /home/runner/tmpDir
+              - name: dind
+                image: "@@PYAPP_RUNNER_DIND_IMAGE@@"
+                args: ["dockerd", "--host=unix:///var/run/docker.sock", "--group=$(DOCKER_GROUP_GID)"]
+                env:
+                  - name: DOCKER_GROUP_GID
+                    value: "123"
+                securityContext:
+                  privileged: true
+                restartPolicy: Always
+                startupProbe:
+                  exec:
+                    command: ["docker", "info"]
+                  failureThreshold: 24
+                  periodSeconds: 5
+                volumeMounts:
+                  - name: work
+                    mountPath: /home/runner/_work
+                  - name: dind-sock
+                    mountPath: /var/run
+                  - name: dind-externals
+                    mountPath: /home/runner/externals
+            containers:
+              - name: runner
+                image: "@@PYAPP_RUNNER_IMAGE_FULL@@"
+                command: ["/home/runner/run.sh"]
+                env:
+                  - name: DOCKER_HOST
+                    value: unix:///var/run/docker.sock
+                  - name: RUNNER_WAIT_FOR_DOCKER_IN_SECONDS
+                    value: "120"
+                volumeMounts:
+                  - name: work
+                    mountPath: /home/runner/_work
+                  - name: dind-sock
+                    mountPath: /var/run
+            volumes:
+              - name: work
+                emptyDir: {}
+              - name: dind-sock
+                emptyDir: {}
+              - name: dind-externals
+                emptyDir: {}
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: "@@PYAPP_RUNNER_NAMESPACE@@"
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

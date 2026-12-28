@@ -1,0 +1,114 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: backstage-app
+  namespace: "@@NS_ARGOCD@@"
+  labels:
+    app.kubernetes.io/managed-by: "@@BACKSTAGE_PROJECT_OWNER@@"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://backstage.github.io/charts
+    chart: backstage
+    targetRevision: "@@BSAPP_CHART_VERSION@@"
+    helm:
+      releaseName: "@@BSAPP_RELEASE@@"
+      values: |
+        postgresql:
+          enabled: false
+        ingress:
+          enabled: true
+          className: traefik
+          host: "@@BSAPP_HOST@@"
+          tls:
+            enabled: true
+            secretName: "@@BSAPP_TLS_SECRET@@"
+        backstage:
+          image:
+            registry: docker.io
+            repository: "@@DOCKER_USER@@/backstage"
+            tag: "@@BSAPP_IMAGE_VERSION@@"
+          extraEnvVars:
+            - name: GITHUB_TOKEN
+              valueFrom:
+                secretKeyRef: {name: "@@BSAPP_GITHUB_SECRET@@", key: token}
+            - name: AUTH_GITHUB_CLIENT_ID
+              valueFrom:
+                secretKeyRef: {name: "@@BSAPP_GITHUB_AUTH_SECRET@@", key: client-id}
+            - name: AUTH_GITHUB_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef: {name: "@@BSAPP_GITHUB_AUTH_SECRET@@", key: client-secret}
+            - name: POSTGRES_HOST
+              valueFrom:
+                secretKeyRef: {name: "@@BSAPP_DB_SECRET@@", key: host}
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef: {name: "@@BSAPP_DB_SECRET@@", key: user}
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: "@@BSAPP_DB_SECRET@@", key: password}
+            - name: POSTGRES_DB
+              valueFrom:
+                secretKeyRef: {name: "@@BSAPP_DB_SECRET@@", key: database}
+          appConfig:
+            app:
+              baseUrl: "https://@@BSAPP_HOST@@"
+            backend:
+              baseUrl: "https://@@BSAPP_HOST@@"
+              database:
+                client: pg
+                connection:
+                  host: ${POSTGRES_HOST}
+                  port: 5432
+                  user: ${POSTGRES_USER}
+                  password: ${POSTGRES_PASSWORD}
+                  database: ${POSTGRES_DB}
+            auth:
+              environment: development
+              providers:
+                guest:
+                  dangerouslyAllowOutsideDevelopment: true
+                github:
+                  development:
+                    clientId: ${AUTH_GITHUB_CLIENT_ID}
+                    clientSecret: ${AUTH_GITHUB_CLIENT_SECRET}
+                    signIn:
+                      resolvers:
+                        - resolver: usernameMatchingUserEntityName
+            integrations:
+              github:
+                - host: github.com
+                  token: ${GITHUB_TOKEN}
+            techdocs:
+              builder: local
+              generator: {runIn: local}
+              publisher: {type: local}
+            catalog:
+              rules:
+                - allow: [Component, API, Resource, System, Location, User, Group, Template]
+              locations:
+                - type: file
+                  target: ./catalog/entities/users.yaml
+                  rules:
+                    - allow: [User]
+                - type: file
+                  target: ./catalog/entities/groups.yaml
+                  rules:
+                    - allow: [Group]
+                - type: file
+                  target: ./catalog/entities/component.yaml
+                  rules:
+                    - allow: [Component]
+                - type: url
+                  target: https://github.com/@@GITHUB_USER@@/backstage-software-templates/blob/main/python-app/template/template.yaml
+                  rules:
+                    - allow: [Template]
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: "@@BSAPP_NAMESPACE@@"
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

@@ -1,48 +1,38 @@
-### Start and activate local kind cluster
+### Repository layout
 
+This project and its applications are separate Git checkouts. Local scripts use two levels of symbolic links: `local-k8s-platform/master-backstage-and-idps` points to this project checkout, and this checkout contains links named `python-app`, `backstage-app`, `backstage-software-templates`, and `platform-apps` to the corresponding application checkouts. The targets can be sibling directories outside the platform checkout.
+
+Preserve these logical paths and check the required link targets before running scripts. These local links are ignored by Git and must be recreated separately after cloning. Argo CD uses remote Git URLs, not the local links.
+
+### Shared platform and Python project
+
+First deploy `../local-k8s-platform/manage-base-cluster.sh deploy`. This project manager uses the existing `kind-devops` cluster, Argo CD, Traefik, and ARC controller; it never creates, stops, or deletes the shared cluster. The project is disabled by default in platform `config.sh`; the platform manager supports `deploy --with-project backstage` and `plan --with-project backstage` to select it for one invocation.
+
+Configure the shared GitHub and Docker account names and optional shared local `GITHUB_TOKEN` at platform level. Provide the project-specific `PYAPP_GITHUB_TOKEN_RUNNER` in this repository's ignored `secrets.sh` using `secrets.sh.example` as a reference. The runner token must be allowed to register runners for the Python repository. The Backstage application uses `BSAPP_GITHUB_TOKEN` for GitHub integration, falling back to the shared `GITHUB_TOKEN` if unset or empty. `BSAPP_GITHUB_TOKEN_RUNNER` is reserved for a future Backstage runner and is not used by the current deployment. The PostgreSQL user and database name are configured in this project's `config.sh`; older entries in its `secrets.sh` still override those settings. Do not copy project runner credentials into the platform repo. The manager loads platform config, secrets, and shared helpers first, then the project's files; project values take precedence except the protected platform directory, cluster name, context, and shared GitHub/Docker account variables. Legacy duplicates in an existing project `secrets.sh` are preserved but ignored in this shared-platform flow.
+
+```bash
+./manage-project-cluster.sh plan
+./manage-project-cluster.sh deploy
+./manage-project-cluster.sh undeploy
 ```
-docker start backstage-control-plane backstage-worker
-kubectl config use-context kind-backstage
-```
 
-### Deploy the base infrastructure
-
-Copy `secrets.sh.example` to `secrets.sh` and fill in `GITHUB_USER` and `GITHUB_TOKEN`, then run:
-
-```
-./manage-infra-devops.sh deploy     # kind cluster, then Terraform infra, then ArgoCD and python-app
-./manage-infra-devops.sh plan       # plan the Terraform phases (cluster is still created if missing)
-./manage-infra-devops.sh stop       # stop the kind nodes, keep all resources
-./manage-infra-devops.sh undeploy   # destroy Terraform resources and delete the kind cluster
-```
-
-Phases (run in this order):
-
-1. `00.kind/create-cluster.sh`: create or start the kind cluster and stop other kind clusters.
-2. `01.base-infra/`: ingress-nginx, cert-manager, the ARC scale set controller and self-hosted runners. The runner image source is in `image-arc/`.
-3. `02.argocd/`: ArgoCD (ingress on `argocd.test.com`), the python-app repository secret and the python-app Application.
-
-Add `argocd.test.com` to `/etc/hosts` (pointing to `127.0.0.1`) to open ArgoCD in the browser.
+`plan` compares the two project Argo CD Applications without creating project credentials or certificates. `deploy` applies the Python app and runner scale set, with a project-owned TLS secret and runner secret. It reuses the TLS certificate if it is trusted, matches the hostname, and has at least 30 days remaining. `undeploy` removes the project Applications and their Argo-managed resources, plus selected secrets matching both their configured names and the project ownership label, but retains the namespaces, PostgreSQL credential, any PVCs, the base cluster, and shared services. `stop` is not supported; use the platform manager to stop the cluster. `jq`, `kubectl`, `mkcert`, and `openssl` are required for project deploy.
 
 ### GitHub Actions runners
 
-The `python` scale set is registered to `${GITHUB_USER}/${APP_REPO_NAME}` and uses the custom runner image based on the pinned official `ghcr.io/actions/actions-runner:2.339.1` image. The image includes Python, Docker CLI, `yq`, `argocd` and SonarScanner CLI. Docker builds run through a privileged, version-pinned `docker:29.10.2-dind` sidecar. The custom image uses the same fixed version tag (`2.339.1`), never `latest`; update the base and custom image tags together when publishing an upgrade. Its GitHub Actions jobs use `runs-on: python`. It maintains one idle runner and permits one runner at a time; adjust `min_runners` and `max_runners` in `01.base-infra/main.tf` if needed.
+The project-owned `python` scale set registers against the Python repository and uses the image configured by `DOCKER_USER` and `ACTIONS_RUNNER_IMAGE`. Docker builds run through the project-configured privileged Docker-in-Docker sidecar. The existing GitHub Actions workflow uses `runs-on: python`. The scale set maintains one idle runner and permits one runner at a time; its Application and settings live in `cluster-config/`. The chart version defaults to the shared ARC controller chart version.
 
 The DIND sidecar is privileged and allows workflows to control a Docker daemon. Use this runner only with trusted workflow code in an isolated cluster. SonarScanner CLI is included, but a SonarQube server and `SONAR_HOST_URL`/`SONAR_TOKEN` workflow secrets must be configured separately.
 
-To add runners for other repositories, add entries to `local.runner_scale_sets` in `01.base-infra/main.tf`, each with a unique name, repository URL, image, secret name, and runner limits. The name is the value used by `runs-on`. The shared `arc-github` secret uses `GITHUB_TOKEN` and must have permission to register runners in each repository; alternatively, create a separate secret in `arc-runners` with a `github_token` key and reference its name. For repository runners, a GitHub App is recommended over a personal access token; a pre-created GitHub App secret can also be referenced. Terraform stores its managed secret in state, so protect the state files.
+The runner credential is stored in a project-owned Kubernetes Secret in `arc-python`, not in Terraform state. `cluster-config/` also contains the Python Argo CD Application, whose Helm overrides select Traefik and the project TLS secret without changing the app repository. The Python workflow's GitHub Actions secrets, including its Argo CD credentials, must be configured separately in GitHub; runner registration alone does not verify the workflow.
 
-#### Migrating the legacy runner
+#### Legacy runner migration
 
-1. Build and test the new multi-architecture image with `01.base-infra/image-arc/build-and-push.sh --push`. Keep `KEEP_LEGACY_RUNNER="true"` in `config.sh` and run `./manage-infra-devops.sh deploy`. This installs the new controller and scale set alongside the legacy runner; the legacy deployment retains its old image during this phase.
-2. Commit and push the `python-app` workflow change to `runs-on: python`. Run a workflow and verify that the CD job succeeds, including `yq` and ArgoCD access. The workflow currently runs on changes under `src/`, `docs/`, or `mkdocs.yaml`.
-3. Once verified, set `KEEP_LEGACY_RUNNER="false"` and deploy again to remove the legacy runner and controller. Do not remove the legacy runner while it is executing a job.
-
-If the new runner fails, switch the workflow back to `runs-on: self-hosted` while the legacy runner is still enabled. Runner pods and their secrets live in `NS_ARC_RUNNERS`, separate from the controller namespace.
+Historical `01.base-infra/` and `02.argocd/` configurations and their state are preserved for rollback, but the new project manager does not invoke them. Do not destroy the old cluster or its state until migration and an actual workflow run have been verified.
 
 ### Backstage
 
-Run after `manage-infra-devops.sh deploy`, from the repo root:
+Backstage/PostgreSQL is not yet integrated with the shared cluster. The following legacy commands target the old project setup and must not be used to manage `kind-devops`:
 
 ```
 ./manage-infra-backstage.sh deploy     # secrets, PostgreSQL, then Backstage (backstage-app/setup-*.sh)
@@ -56,21 +46,10 @@ Add `backstage.test.com` to `/etc/hosts` (pointing to `127.0.0.1`) to open Backs
 
 ### Local HTTPS
 
-Install mkcert once, then deploy the devops and Backstage environments:
-
-Push the Python app chart's TLS change to its `main` branch first; Argo CD syncs that remote branch.
-
-```bash
-brew install mkcert
-./manage-infra-devops.sh deploy
-./manage-infra-backstage.sh deploy
-./setup-local-tls.sh
-```
-
-The TLS setup trusts mkcert's local CA on macOS and creates the `local-dev-tls` Secret in the `argocd`, `python`, and `backstage` namespaces. Keep these local URLs in `/etc/hosts`:
+The project deploy uses mkcert's system trust store and creates a project-owned TLS Secret in the Python namespace. Keep the local URLs in `/etc/hosts`:
 
 ```text
 127.0.0.1 python-app.test.com argocd.test.com backstage.test.com
 ```
 
-Open the sites over HTTPS. Firefox may need mkcert's root CA imported separately. Re-run `setup-local-tls.sh` after recreating the cluster or when renewing the local certificate.
+Open the sites over HTTPS. Firefox may need mkcert's root CA imported separately. Re-run the project deploy after recreating the cluster or when renewing the Python certificate. The legacy `setup-local-tls.sh` is not part of this shared-platform flow.
