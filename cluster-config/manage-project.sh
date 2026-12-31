@@ -81,11 +81,16 @@ check_secret_ownership() {
 }
 
 wait_for_application() {
-  local application="$1" state attempt
+  local application="$1" state attempt elapsed=0
+  SetInfo "Waiting for Argo CD application '${application}' to become Synced and Healthy."
   for ((attempt = 1; attempt <= 120; attempt++)); do
     state=$(kubectl --context "${CONTEXT}" -n "${NS_ARGOCD}" get application "${application}" -o jsonpath='{.status.sync.status}{" "}{.status.health.status}' 2>/dev/null || true)
     if [[ "${state}" == "Synced Healthy" ]]; then SetInfo "Application '${application}' is Synced and Healthy."; return 0; fi
+    if (( attempt > 1 && (attempt - 1) % 6 == 0 )); then
+      SetInfo "Still waiting for application '${application}' (current state: ${state:-unknown}; elapsed: about ${elapsed}s)."
+    fi
     sleep 5
+    elapsed=$((elapsed + 5))
   done
   SetError "Application '${application}' did not become Synced and Healthy (last state: ${state:-unknown})."
   return 1

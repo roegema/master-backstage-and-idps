@@ -26,6 +26,11 @@ spec:
             adminPasswordKey: password
             userPasswordKey: password
         primary:
+          resources:
+            requests:
+              memory: 512Mi
+            limits:
+              memory: 1Gi
           persistence:
             enabled: true
             storageClass: "@@BSAPP_STORAGE_CLASS@@"
