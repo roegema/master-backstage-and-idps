@@ -1,0 +1,35 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: python-app
+  namespace: "@@NS_ARGOCD@@"
+  labels:
+    app.kubernetes.io/managed-by: "@@BACKSTAGE_PROJECT_OWNER@@"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: "https://github.com/@@GITHUB_USER@@/@@PYAPP_REPO_NAME@@.git"
+    path: charts/python-app
+    targetRevision: main
+    helm:
+      values: |
+        ingress:
+          className: traefik
+          hosts:
+            - host: "@@PYAPP_HOST@@"
+              paths:
+                - path: /
+                  pathType: Prefix
+          tls:
+            - secretName: "@@PYAPP_TLS_SECRET@@"
+              hosts:
+                - "@@PYAPP_HOST@@"
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: "@@PYAPP_NAMESPACE@@"
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

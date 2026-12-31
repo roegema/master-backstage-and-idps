@@ -1,0 +1,48 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: backstage-postgresql
+  namespace: "@@NS_ARGOCD@@"
+  labels:
+    app.kubernetes.io/managed-by: "@@BACKSTAGE_PROJECT_OWNER@@"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: registry-1.docker.io/bitnamicharts
+    chart: postgresql
+    targetRevision: "@@BSAPP_POSTGRESQL_CHART_VERSION@@"
+    helm:
+      values: |
+        fullnameOverride: "@@BSAPP_POSTGRES_RELEASE@@"
+        image:
+          digest: "@@BSAPP_POSTGRES_IMAGE_DIGEST@@"
+        auth:
+          username: "@@BSAPP_DATABASE_USER@@"
+          database: "@@BSAPP_DATABASE_NAME@@"
+          existingSecret: "@@BSAPP_DB_SECRET@@"
+          secretKeys:
+            adminPasswordKey: password
+            userPasswordKey: password
+        primary:
+          resources:
+            requests:
+              memory: 512Mi
+            limits:
+              memory: 1Gi
+          persistence:
+            enabled: true
+            storageClass: "@@BSAPP_STORAGE_CLASS@@"
+            size: 5Gi
+          persistentVolumeClaimRetentionPolicy:
+            enabled: true
+            whenDeleted: Retain
+            whenScaled: Retain
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: "@@BSAPP_NAMESPACE@@"
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
